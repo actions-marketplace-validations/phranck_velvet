@@ -1,0 +1,215 @@
+@import "../lib/velvet-tokens.css";
+@import "../lib/velvet-board-shell.css";
+@import "../lib/velvet-backdrop.css";
+@import "../lib/velvet-surface.css";
+
+/**
+ * The faces every page on the site is read in.
+ *
+ * The surface it stands on comes from `velvet-backdrop.css`, which browser
+ * onboarding stands on as well, so the two are one surface rather than two that
+ * happen to agree.
+ *
+ * The faces are stated here rather than left to the board shell, because
+ * `app.css` names a different family and a size of its own on `body` for the
+ * tools, and a declaration on the element itself wins over anything the shell
+ * states on `:root`. This file is loaded after it by the five entries that make
+ * up the site and by nothing else, so the tools keep their own face.
+ */
+html {
+  background: var(--velvet-base);
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/**
+ * What this site states for itself, on top of what every Velvet surface shares.
+ *
+ * The faces, the reading size and the heading rule come from
+ * `velvet-board-shell.css`, and the page width from `velvet-tokens.css`, so
+ * browser onboarding is set the same way from the same values.
+ */
+:root {
+  /* Card geometry, stated once so the relationship between the three is
+     visible rather than arithmetic somebody has to redo.
+
+     Padding is equal on all four sides. Text and headings take a further
+     horizontal inset of half the corner radius, because the rounding eats into
+     the corner of the content box and a line flush against that edge collides
+     with the curve. What runs full width inside a card, a code block or a
+     table, keeps the padding edge and does not take the extra inset. */
+  /* What a document rendered on this site reads at. The component that draws
+     one carries small fallback sizes for a panel, whilst every page here reads
+     at the site's own scale, so it is set once here rather than by each page. */
+  --notes-heading-size: var(--velvet-text-heading);
+  --notes-subheading-size: var(--velvet-text-copy);
+
+  --velvet-card-radius: 28px;
+  --velvet-card-padding: 10px;
+  --velvet-card-text-inset: calc(var(--velvet-card-radius) / 2);
+  /* Anything sitting at the card's content edge, so the gap between the two
+     curves stays constant. Change the radius above and this follows, which is
+     the point of stating it rather than a second number. Clamped at zero,
+     because an element further in than the radius sits past the curve and is
+     square. */
+  --velvet-card-inner-radius: max(
+    calc(var(--velvet-card-radius) - var(--velvet-card-padding)),
+    0px
+  );
+
+  /* The site reads a step larger than a surface somebody works in. It is a page
+     somebody reads, whilst onboarding is a form somebody fills, and a form set
+     at reading size spends room on every label and hint it has. The names stay
+     the ones in velvet-tokens.css, so there is one vocabulary; only the values
+     a page wants are stated here. */
+  --velvet-text-small: 1rem;
+  --velvet-text-body: 1.25rem;
+  --velvet-text-copy: 1.375rem;
+  --velvet-text-lead: 1.4375rem;
+  --velvet-text-heading: clamp(1.625rem, 3.2vw, 2.125rem);
+  --velvet-text-intro: clamp(1.75rem, 4vw, 2.5rem);
+  --velvet-text-title: clamp(2.25rem, 6vw, 3rem);
+  --velvet-text-ornament: 3rem;
+
+  /* How long the mark travelling the opening section's ring takes to go once
+     round. Slow enough that a reader notices it only if they stay. The ring
+     itself and the light behind it come from `velvet-backdrop.css`, which every
+     Velvet surface shares. */
+  --velvet-orbit-period: 100s;
+
+  /* The space between two things standing side by side: two pictures of a
+     status page, or the terminal and what it is for. One value, so a reader
+     going down the page meets one rhythm rather than a different one per
+     section. */
+  --velvet-side-by-side-gap: 2.75rem;
+
+  /*
+    Where the light stands on this page, and the two tones an edge is drawn
+    between when it catches that light.
+
+    One set for two opposite things. An edge is lit on the face turned towards
+    the light and shaded on the face turned away, and whether that reads as a
+    cut or as a raised surface is only which way round the two are put: a recess
+    is shaded at the top left and lit at the bottom right, and something
+    embossed is the same pair the other way about.
+
+    The lit tone is kept well short of the text colour, because an edge catches
+    light rather than carrying a highlight, and a bright one reads as a line
+    drawn around something rather than as its shape.
+  */
+  --velvet-edge-shadow: #030303;
+  --velvet-edge-light: color-mix(
+    in srgb,
+    var(--velvet-surface-raised) 80%,
+    var(--velvet-text)
+  );
+  /*
+    Lettering pressed into the surface it sits on.
+
+    The same light as everything else: shade on the side it comes from, a trace
+    of it on the side it lands. Light text on a dark surface cannot be engraved
+    the way dark text on a light one is, by being darker than what it sits on,
+    because that is what would make it unreadable. What carries it here is the
+    shade above the letters, and the trace below is kept faint enough that the
+    text is still text rather than an effect.
+  */
+  --velvet-text-engraved:
+    -1px -1px 0 rgb(0 0 0 / 0.6),
+    1px 1px 0 color-mix(in srgb, var(--velvet-edge-light) 26%, transparent);
+
+  /* How much of its tone the inner ring keeps. A cut of any depth is lit at the
+     lip and a little less so further down, and this is that little: enough to
+     read as a wall turning away, not enough to read as a second line. */
+  --velvet-edge-inner-dim: 92%;
+  /* How much of the depth the outer ring takes. The rest is the inner one. */
+  --velvet-edge-lip: 2px;
+  /* The direction a gradient runs away from that light. A straight diagonal is
+     135; this is five degrees past it, so the light sits a little higher than
+     the corner and what it casts falls more across the top edge than down the
+     left one. Everything on the page that is lit at all reads this, so nothing
+     can end up lit from somewhere else. */
+  --velvet-light-angle: 140deg;
+  /* How deep it reads, which is how wide the band is drawn. */
+  --velvet-edge-depth: 3px;
+}
+
+/**
+ * The title of a page, and the paragraph that opens it.
+ *
+ * Stated once here because the documentation, the changelog, the references and
+ * the attributions had each written the same two rules out, and the four `h1`
+ * rules agreed property for property. Kept apart they agree until somebody
+ * changes one.
+ *
+ * The capitals are what every line that opens something on this site takes. The
+ * start page's opening line states its own size and wins on specificity, so it
+ * is not an exception to this rule but a heading with a size of its own.
+ */
+h1 {
+  font-size: var(--velvet-text-title);
+  letter-spacing: -0.02em;
+  /* Workbench carries tall capitals with square terminals, and set tight they
+     read as one block rather than as two lines. This is the leading a two-line
+     title needs to come apart. */
+  line-height: 1.18;
+  margin-block: 0 1rem;
+  text-transform: uppercase;
+}
+
+.lede {
+  margin-block: 0 2.5rem;
+  color: var(--velvet-text-muted);
+  font-size: var(--velvet-text-copy);
+}
+
+/**
+ * A long page with its own index beside it.
+ *
+ * The reference and the changelog are both read this way: the list on the left,
+ * the content on the right, and one column below the width at which a list
+ * leaves the content enough room. The reference's tables are what set that
+ * width, and the changelog follows it so the two pages do not part company on
+ * the way down to a phone.
+ */
+.velvet-indexed-page {
+  display: grid;
+  /* `minmax(0, …)` rather than a bare `1fr`, in both arrangements. A grid track
+     sized `1fr` still refuses to go below the minimum width of what it holds,
+     and a reference table's header row is wider than a phone: the column grew
+     to fit it, the page grew with the column, and the whole document scrolled
+     sideways instead of the table scrolling inside its own wrapper. Measured on
+     the documentation at a 500px window before this: the document reported 667. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  padding: 2.5rem 0 6rem;
+}
+@media (min-width: 960px) {
+  .velvet-indexed-page {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: 3rem;
+  }
+}
+
+/**
+ * The element holding a page's three parts: the bar, the content, and the
+ * credit at the foot.
+ *
+ * It is at least as tall as the window so that the footer has somewhere to be
+ * pushed to. The footer claims that room itself, with an automatic margin above
+ * it, which works whatever the content between them turns out to be; the
+ * reference lays its content out as a grid and the other pages as a single
+ * element, and neither needs to be named here.
+ *
+ * Measured on the references page at a 900px window before this: the document
+ * was 900px tall and the footer ended at 513, leaving 387px of backdrop beneath
+ * a credit that reads as the end of the page.
+ */
+.velvet-site {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}

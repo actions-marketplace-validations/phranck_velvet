@@ -2,94 +2,68 @@
 
 # Velvet
 
-**A polished, dark, open-source front-end for [Upptime](https://upptime.js.org) status pages.**
+**Velvet monitors websites and HTTP endpoints from GitHub Actions and publishes a polished status page through GitHub Pages. No extra server. No database. Just five steps away.**
 
-<img src="docs/screenshot.png" alt="Velvet status page" width="820">
+<a href="https://setup.velvet.li/onboarding/">
+  <img src="docs/screenshot.png" alt="Velvet status page" width="930">
+</a>
+
+**[Create your status page](https://setup.velvet.li/onboarding/)**
 
 </div>
 
 <br>
 
-Indigo-monochrome, selectable uptime history (24h–1yr), optional per-service IPv4/IPv6 cards, [Phosphor](https://phosphoricons.com) duotone icons, live data straight from your Upptime repo — no server required.
+Velvet monitors websites and HTTP endpoints from GitHub Actions, records incidents and planned maintenance in GitHub Issues, and publishes a status page through GitHub Pages. A public website needs only a name and a URL.
 
-## How it works
+GitHub is part of the platform here rather than somewhere to host Velvet, which is what makes it GitHub-native. Every installation uses GitHub Actions for scheduling, GitHub Issues for incidents and maintenance, a dedicated Git branch for generated data, and GitHub Pages for the public site.
 
-Velvet is a static Svelte app. It fetches your repo's `history/summary.json` and open GitHub issues **at runtime**, so the deployed bundle stays valid while Upptime keeps refreshing the data. Nothing project-specific is baked into the build — a generated `config.json` drives the owner/repo, brand, theme, and icons.
+## What an installation gives you
 
-## Use it with an existing Upptime repo (GitHub Action)
+- Status checks every five minutes, and separate response-time samples four times a day.
+- Incidents opened automatically after confirmed failures, and closed again on recovery.
+- Planned maintenance that stays visible as a neutral history event.
+- Availability, response-time, incident, and maintenance data, kept for up to 365 days.
+- Four themes, each shipped whole with the typefaces it uses. Plus service icons, SEO output, custom domains, and selectable history ranges.
+- No analytics of any kind. A published page loads no third-party script, the browser setup reports to nobody, and there is no setting that would change either.
+- A static page that keeps monitoring and publishing on its own, whether or not the browser setup service is up.
 
-Add a workflow that builds Velvet from your `.upptimerc.yml` and publishes it to GitHub Pages:
+Checks leave GitHub's runners over IPv4. IPv6 follows once those runners offer documented IPv6 connectivity.
 
-```yaml
-name: Velvet
-on:
-  push:
-    paths: [".upptimerc.yml", "assets/**", ".github/workflows/velvet.yml"]
-  issues:
-    types: [opened, closed, reopened, edited, labeled, unlabeled]
-  repository_dispatch:
-    types: [static_site]
-  workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: velvet-pages
-  cancel-in-progress: false
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: phranck/velvet@v1
-        with:
-          config: .upptimerc.yml
-          output: velvet-dist
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: velvet-dist
-      - id: deploy
-        uses: actions/deploy-pages@v4
-```
+## Get started
 
-Then set **Settings → Pages → Source → "GitHub Actions"** so this deploy bypasses the `gh-pages` branch — Upptime's stock site builders (`site.yml` / `setup.yml`) can no longer overwrite Velvet (disable them if they appear). The `issues` trigger rebuilds the `/incidents.atom` feed when incidents change.
+Open [setup.velvet.li](https://setup.velvet.li/onboarding/). The onboarding asks for the repository and page name, the services, an optional custom domain, and the theme your page is published in. After GitHub approval it creates the repository, enables Pages, starts monitoring, and waits for the first deployment.
 
-## Use it for a new project (Template)
+This is the only supported way to install Velvet. It is also the only one that writes `velvet.lock.json`, the machine-managed record of which release an installation runs. Without that record Velvet has no version to compare against and can never update the installation.
 
-No Upptime repo yet? Start from [velvet-template](https://github.com/phranck/velvet-template) — "Use this template" gives you Upptime monitoring plus Velvet, pre-wired.
+Everything your page does afterwards is configured in one file, `velvet.yml`, in your own repository.
 
-## Configure
+## Updates
 
-Velvet reads standard Upptime fields (`owner`, `repo`, `status-website.name`, `logoUrl`, `navbar`) plus a `velvet` block under `status-website` for the look:
+Velvet installs new versions for you. An update replaces only the workflow and Issue-template files Velvet owns, plus its own version lock. Your configuration, your data branch, your incidents, your secrets, and your own files are never part of one, and both the service and a workflow in your repository check that before anything merges.
 
-```yaml
-status-website:
-  name: Example
-  velvet:
-    layout: cards        # or "grouped"
-    accent: "#6366f1"    # indigo by default
-    icons:
-      frontend: ph-globe
-```
+## Documentation
 
-**Every option — all `sites` check fields, the `status-website` identity, the full `velvet` appearance block (layout, colours, fonts, icons), and which stock Upptime fields Velvet ignores — is documented in the [configuration reference](CONFIGURATION.md).**
+| Document | Covers |
+| --- | --- |
+| [How Velvet works](documentation/how-it-works.md) | What happens on a run, from a scheduled check to the published page. |
+| [Configuration reference](documentation/configuration.md) | Every `velvet.yml` option, and what each one does. |
+| [Theme authoring](documentation/theme-authoring.md) | Building and changing the themes a page is published in. |
+| [Contracts](documentation/contracts.md) | The contracts between Velvet's layers and the public document formats. |
+| [Setup service](documentation/setup-service.md) | Running the control plane behind browser onboarding. |
+| [Development](documentation/development.md) | The pinned toolchain, the gates, and how to work in this repository. |
+| [Releasing](documentation/releasing.md) | How a release is cut and what each step guarantees. |
 
-## Develop
+The same reference material is available offline as man pages. `velvet(7)` covers the architecture and `velvet.yml(5)` every configuration option. They install into your own home directory and need no administrator rights:
 
 ```bash
-cd site
-npm install
-npm run dev   # http://localhost:5173, reads site/public/config.json
-npm run build # → site/dist
+velvet=$(mktemp -d)
+curl -sL https://velvet.li/velvet-man-pages.tar.gz | tar -xz -C "$velvet"
+"$velvet"/velvet-man-pages/install.sh && rm -rf "$velvet"
 ```
 
-`site/public/config.json` is a sample config used for local development; the Action regenerates it from each consumer's `.upptimerc.yml`.
+## Releases and licensing
 
-## License
+See [CHANGELOG.md](CHANGELOG.md) for release notes and [LICENSING.md](LICENSING.md) for source-data and third-party licence boundaries.
 
-This repository has been published under the [MIT](https://layered.mit-license.org) license.
+Velvet is published under the [MIT license](https://layered.mit-license.org).

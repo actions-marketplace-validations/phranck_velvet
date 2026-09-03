@@ -1,0 +1,46 @@
+@import "./configurator-tokens.css";
+/*
+  The tools' own faces, which is what --configurator-font and its neighbours
+  name. This file imports velvet-typefaces.css itself, so naming it here brings
+  both sets. Naming only the shared one would set this surface in the stand-ins
+  whilst the stylesheet read as though Datatype and Workbench were in use.
+*/
+@import "../lib/velvet-retro-typefaces.css";
+
+/*
+  The page the configurator stands on.
+
+  There is no light mode and no switch to one, so no rule here asks what the
+  reader prefers.
+*/
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+html {
+  background-color: var(--configurator-base);
+}
+
+body {
+  color: var(--configurator-text);
+  font-family: var(--configurator-font);
+  font-size: var(--configurator-text-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+}
+
+#configurator {
+  min-height: 100vh;
+}

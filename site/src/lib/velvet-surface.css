@@ -1,0 +1,98 @@
+/**
+ * Shapes both board-backed tools have in common.
+ *
+ * These were written out twice, in the onboarding and on the website, and
+ * agreed almost entirely: the two heading rules were identical property for
+ * property and the buttons differed only in padding. Kept apart they agree
+ * until somebody changes one.
+ *
+ * Declared globally rather than in a component, because both call sites use
+ * them on an anchor and on a button interchangeably. Wrapping that in a
+ * component would mean a prop for the element type, one for the variant, and
+ * one for every attribute either element takes, which is more machinery than
+ * the duplication cost.
+ *
+ * What genuinely differs stays with each tool. The onboarding's buttons sit in
+ * a card footer and are tighter; the website's stand alone in a hero and are
+ * roomier. Both override the padding on their own side.
+ *
+ * Import after velvet-tokens.css, which supplies the values these read.
+ */
+
+.velvet-button {
+  min-height: var(--setup-control-height, 2.5rem);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  /* Lifts the whole row, icon included, rather than the text alone. */
+  padding-block: 0 var(--velvet-cap-shift, 0em);
+  border: 0;
+  border-radius: var(--step-card-inner-radius, 12px);
+  outline: none;
+  font: inherit;
+  font-size: var(--velvet-text-body);
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.velvet-button--primary {
+  background: var(--velvet-accent);
+  color: var(--velvet-on-accent);
+}
+
+.velvet-button--secondary {
+  background: var(--velvet-surface-raised);
+  color: var(--velvet-text);
+}
+
+/**
+ * The one button that destroys something.
+ *
+ * Added for the only irreversible action either tool offers, which is deleting
+ * a repository that stands where a new one is meant to go. It carries the
+ * outage colour rather than the accent, so it cannot be clicked in the belief
+ * that it is the ordinary way forward, and it is deliberately not the primary
+ * variant of anything: the safe answer keeps that place.
+ */
+.velvet-button--danger {
+  background: color-mix(in srgb, var(--velvet-outage, #f85149) 16%, transparent);
+  color: var(--velvet-outage, #f85149);
+}
+
+.velvet-button:disabled {
+  opacity: 0.65;
+}
+
+.velvet-button:focus-visible {
+  outline: 2px solid var(--velvet-accent);
+  outline-offset: 3px;
+}
+
+/* The heading pair above a card's contents, identical in both tools. */
+.velvet-section-heading {
+  display: grid;
+  gap: 0.45rem;
+  margin-inline: 1rem;
+  margin-bottom: 2rem;
+}
+
+.velvet-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/**
+ * The one measure a Velvet surface is laid out in.
+ *
+ * Shared, so the bar, the content and the credit stand in one column on the
+ * site and in browser onboarding alike. Before this the rule lived with the
+ * site alone, and onboarding took the same bar without the measure it is built
+ * for, which left the wordmark against the window edge.
+ */
+.velvet-page {
+  width: min(100% - 2 * var(--velvet-page-inset), var(--velvet-page-width));
+  margin-inline: auto;
+}

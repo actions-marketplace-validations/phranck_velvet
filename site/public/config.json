@@ -1,6 +1,7 @@
 {
   "owner": "phranck",
   "repo": "status.musiccloud.io",
+  "theme": "velvet",
   "dataBranch": "main",
   "name": "MusicCloud",
   "logoUrl": "https://musiccloud.io/og/musiccloud.jpg",
@@ -18,10 +19,5 @@
       "href": "https://github.com/phranck/status.musiccloud.io"
     }
   ],
-  "theme": {
-    "accent": "#6366f1",
-    "accentDeg": "#d29922",
-    "accentDown": "#f85149"
-  },
   "icons": {}
 }

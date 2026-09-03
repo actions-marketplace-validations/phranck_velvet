@@ -1,0 +1,93 @@
+/**
+ * The two faces every Velvet surface shares, including a published status page.
+ *
+ * Declared here rather than through the stylesheets `@fontsource` ships, for one
+ * reason: those state `font-display: swap`, and swap is what makes a heading
+ * appear in one face and then change to another.
+ *
+ * `block` is what these state instead. The browser holds the text back until
+ * the file arrives and then draws it once, correctly, so nothing is ever seen
+ * in one face and then in another and no size settles after the fact.
+ *
+ * `optional` was the earlier answer and it was the wrong one. It gives a file
+ * about a hundred milliseconds and, if it misses that window, uses the stand-in
+ * for the whole of that visit rather than the face the page is designed in.
+ * Measured on the start page: Datatype and Plaster both missed it, so the page
+ * rendered in the stand-ins throughout, at the stand-ins' metrics.
+ *
+ * What makes `block` cost nothing here is that every one of these is served
+ * from this origin, subset to Latin, and named in the preload list each page
+ * carries, so the file is already on its way before the stylesheet asks for it.
+ *
+ * Only what a status page also renders belongs in this file. Velvet's own tools
+ * set their text in the faces `velvet-retro-typefaces.css` declares, and that
+ * file imports this one, so a tool names one stylesheet and gets both.
+ *
+ * The files are the ones `@fontsource` ships. Only the declaration is ours.
+ */
+
+/**
+ * The wordmark, which is drawn as text rather than as outlines.
+ *
+ * `block` matters most here: Plaster looks like nothing else on the page, so a
+ * swap into it is the most visible change a reader can be shown, and there is
+ * no metric-matched stand-in for a display face to swap from. Held back until
+ * it arrives, the mark is only ever seen as itself.
+ *
+ * A status page draws the mark in its footer, which is why this face sits here
+ * rather than beside the tools' own.
+ */
+@font-face {
+  font-family: "Plaster";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("@fontsource/plaster/files/plaster-latin-400-normal.woff2") format("woff2");
+}
+
+/**
+ * The one face every monospaced thing is set in, across every surface.
+ *
+ * Shipped with Velvet rather than fetched, which is what lets a published
+ * status page stop asking Google Fonts for a monospace. Two weights, matching
+ * what the surfaces actually use: ordinary text and the one badge that sets
+ * itself bolder.
+ *
+ * `block` for the same reason as the face above.
+ */
+@font-face {
+  font-family: "Fira Code";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src:
+    url("@fontsource/fira-code/files/fira-code-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Fira Code";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src:
+    url("@fontsource/fira-code/files/fira-code-latin-600-normal.woff2")
+    format("woff2");
+}
+
+/**
+ * The monospace stack, stated once for every surface.
+ *
+ * Here rather than in `velvet-tokens.css`, because a status page carries its
+ * own themed tokens and does not read that file, whilst all four surfaces do
+ * read this one. Declaring the face and naming the stack it stands in belong
+ * together anyway.
+ *
+ * Before this the value existed three times, once per surface, and two of them
+ * named no real face at all whilst a third fetched JetBrains Mono from Google
+ * Fonts. Ligatures need no declaration: `calt` is on by default, and nothing
+ * here switches it off.
+ */
+:root {
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

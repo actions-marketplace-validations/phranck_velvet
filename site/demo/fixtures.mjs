@@ -1,154 +1,202 @@
+/** Contract-valid Velvet data for the deterministic README screenshot. */
+
 /**
- * Demo monitoring data for the README screenshot.
+ * The moment the demo page is photographed at.
  *
- * In Upptime the `.upptimerc.yml` config and the monitoring DATA are separate: the
- * config lists services, while `history/summary.json` and the incident issues are
- * produced by monitoring over time. The config side of the demo lives in
- * `demo/.upptimerc.yml` (run through the real generate-config + build); this file
- * supplies the matching fake data the rendered page fetches at runtime.
+ * The eighth of August at 9:41, in the year the picture is taken. The time is
+ * the one every product photograph has shown since the first iPhone was held up
+ * in 2007, and it is here for the same reason: a picture of a page wants a time
+ * that reads as deliberate rather than as whenever the shutter happened to
+ * fall.
  *
- * A fictional "Velvet Underground Inc." with a realistic mix — mostly operational,
- * one degraded service ("Auth"), and one open incident — so the screenshot shows
- * the cards layout, IPv4/IPv6 pills, every status colour, and the incident banner.
- *
- * Everything is pinned to {@link FIXED_NOW}; `scripts/screenshot.mjs` freezes the
- * browser clock to the same instant so the screenshot is byte-stable across runs.
- * Slugs match the services in `demo/.upptimerc.yml`.
+ * The year comes from the calendar so that the picture on the start page never
+ * shows a date from a year gone by, which is the one part of it a reader checks
+ * against their own clock.
  */
-
-/** The instant the demo renders "as of". The screenshot script freezes the page clock here. */
-export const FIXED_NOW = "2026-06-01T12:00:00Z";
-
-/** Owner/repo from `demo/.upptimerc.yml`; the rendered page fetches data under these, so the mocks key off them. */
-export const DEMO_OWNER = "velvet-underground";
-export const DEMO_REPO = "status";
+const DEMO_YEAR = new Date().getUTCFullYear();
+const STATUS_GENERATED_AT = `${DEMO_YEAR}-08-08T09:41:00.000Z`;
+/**
+ * Five minutes after the data was written, which is where the clock stands
+ * whilst the picture is taken. The page prints the moment the data was
+ * generated rather than the clock, so it is that one which has to read 9:41.
+ */
+export const FIXED_NOW = `${DEMO_YEAR}-08-08T09:46:00.000Z`;
 
 const DAY_MS = 86_400_000;
-
+const RESPONSE_INTERVAL_MS = 6 * 60 * 60 * 1_000;
+const RESPONSE_SAMPLE_COUNT = 90 * 4 + 1;
 /**
- * An ISO date (YYYY-MM-DD) `n` days before {@link FIXED_NOW}.
- * @param {number} n - how many days back
- * @returns {string} the date string
+ * How much of the newest day had been monitored when the data was generated.
+ *
+ * Measured to the moment the status document states, not to the clock, because
+ * the contract refuses a day claiming more monitoring than had happened by the
+ * time the document was written.
  */
-function daysAgo(n) {
-  return new Date(new Date(FIXED_NOW).getTime() - n * DAY_MS).toISOString().slice(0, 10);
+const SECONDS_ELAPSED_TODAY = Math.round(
+  (Date.parse(STATUS_GENERATED_AT) -
+    Date.parse(`${STATUS_GENERATED_AT.slice(0, 10)}T00:00:00.000Z`)) /
+    1000,
+);
+
+function daysAgo(count) {
+  return new Date(new Date(FIXED_NOW).getTime() - count * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 }
 
-/**
- * Build a `dailyMinutesDown` map from a sparse list of outages.
- * @param {Array<{ daysAgo: number, minutes: number }>} outages - downtime points
- * @returns {Record<string, number>} date → minutes-down (only non-zero days)
- */
-function dailyDown(outages) {
-  /** @type {Record<string, number>} */
-  const map = {};
-  for (const o of outages) map[daysAgo(o.daysAgo)] = o.minutes;
-  return map;
+function dailyAvailability(outages = []) {
+  const unavailable = new Map(
+    outages.map(({ daysAgo: count, minutes }) => [daysAgo(count), minutes * 60]),
+  );
+  return Array.from({ length: 90 }, (_, index) => {
+    const count = 89 - index;
+    const date = daysAgo(count);
+    return {
+      date,
+      // Today has only run as far as the clock. It was half a day whilst the
+      // demo was fixed at noon; the instant moved to 09:41 and the contract
+      // refuses a day claiming more monitoring than has happened in it.
+      monitoredSeconds: count === 0 ? SECONDS_ELAPSED_TODAY : 86_400,
+      unavailableSeconds: unavailable.get(date) ?? 0,
+    };
+  });
 }
 
-/**
- * One Upptime `summary.json` service entry.
- * @param {object} o - service fields (`name`, `slug`, `url`, optional `status`, `uptime*`, `time`, `dailyMinutesDown`)
- * @returns {object} the summary entry
- */
-function service(o) {
+function check(id, responseTimeMs, status = "operational") {
   return {
-    name: o.name,
-    url: o.url,
-    icon: "",
-    slug: o.slug,
-    status: o.status ?? "up",
-    uptime: o.uptime ?? "100.00%",
-    uptimeDay: o.uptimeDay ?? o.uptime ?? "100.00%",
-    uptimeWeek: o.uptimeWeek ?? o.uptime ?? "100.00%",
-    uptimeMonth: o.uptimeMonth ?? o.uptime ?? "100.00%",
-    uptimeYear: o.uptimeYear ?? o.uptime ?? "100.00%",
-    time: o.time ?? 120,
-    timeDay: o.time ?? 120,
-    timeWeek: o.time ?? 120,
-    timeMonth: o.time ?? 120,
-    timeYear: o.time ?? 120,
-    dailyMinutesDown: o.dailyMinutesDown ?? {},
+    id,
+    protocol: "ipv4",
+    status,
+    checkedAt: STATUS_GENERATED_AT,
+    responseTimeMs,
   };
 }
 
+function responseSamples(responseTimeMs, seed) {
+  return Array.from({ length: RESPONSE_SAMPLE_COUNT }, (_, index) => {
+    const timestamp = new Date(
+      new Date(FIXED_NOW).getTime() -
+        (RESPONSE_SAMPLE_COUNT - index - 1) * RESPONSE_INTERVAL_MS,
+    ).toISOString();
+    const unavailable =
+      index > 0 &&
+      index < RESPONSE_SAMPLE_COUNT - 1 &&
+      (index + seed * 17) % 137 === 0;
+    const wave =
+      Math.sin((index + seed * 5) / 13) * responseTimeMs * 0.12 +
+      Math.cos((index + seed * 3) / 31) * responseTimeMs * 0.06;
+    const spike = (index + seed) % 89 === 0 ? responseTimeMs * 0.35 : 0;
+    return {
+      timestamp,
+      responseTimeMs:
+        unavailable
+          ? null
+          : index === RESPONSE_SAMPLE_COUNT - 1
+            ? responseTimeMs
+            : Math.max(1, Math.round(responseTimeMs + wave + spike)),
+    };
+  });
+}
+
+function service({
+  id,
+  name,
+  responseTimeMs,
+  status = "operational",
+  outages = [],
+}) {
+  return {
+    id,
+    name,
+    status,
+    checks: [check(id, responseTimeMs, status)],
+    dailyAvailability: dailyAvailability(outages),
+  };
+}
+
+export const demoStatus = {
+  schemaVersion: 1,
+  generatedAt: STATUS_GENERATED_AT,
+  monitoringStartedAt: "2025-01-01T00:00:00.000Z",
+  services: [
+    service({
+      id: "website",
+      name: "Website",
+      responseTimeMs: 88,
+    }),
+    service({
+      id: "api",
+      name: "API",
+      responseTimeMs: 142,
+      outages: [{ daysAgo: 19, minutes: 18 }],
+    }),
+    service({
+      id: "database",
+      name: "Database",
+      responseTimeMs: 34,
+    }),
+    service({
+      id: "cdn",
+      name: "CDN",
+      responseTimeMs: 22,
+    }),
+    service({
+      id: "auth",
+      name: "Auth",
+      responseTimeMs: 156,
+      // A single outage well in the past. The bars stay honest about a service
+      // having had a bad day without the page itself announcing a problem, which
+      // is not what a first-time visitor should be shown.
+      outages: [{ daysAgo: 41, minutes: 27 }],
+    }),
+    service({
+      id: "mail",
+      name: "Mail",
+      responseTimeMs: 198,
+    }),
+  ],
+};
+
+export const demoResponseTimes = {
+  schemaVersion: 1,
+  generatedAt: FIXED_NOW,
+  monitoringStartedAt: demoStatus.monitoringStartedAt,
+  series: demoStatus.services.flatMap((serviceEntry, serviceIndex) =>
+    serviceEntry.checks.map((checkEntry) => ({
+      serviceId: serviceEntry.id,
+      checkId: checkEntry.id,
+      protocol: checkEntry.protocol,
+      samples: responseSamples(
+        checkEntry.responseTimeMs,
+        serviceIndex + 1,
+      ),
+    })),
+  ),
+};
+
 /**
- * The demo `summary.json`. Four services expose an IPv6 counterpart (folded into
- * one card with pills); "Auth" is currently degraded with recent amber days and
- * "API" carries one past blip — so bars, percentages, and the hero banner all show
- * more than a flat green wall.
+ * A scheduled maintenance window rather than an open incident.
+ *
+ * Both are drawn from the same panel, so one event is enough to show that
+ * Velvet surfaces them at all. Maintenance is the one to show, because it
+ * leaves every service operational and therefore lets the page read as healthy
+ * whilst still demonstrating the feature. An open incident would put "Some
+ * systems degraded" across the top of the picture the README and the website
+ * both use to introduce the product.
  */
-export const demoSummary = [
-  service({ name: "Website", slug: "website", url: "https://velvet-underground.example", time: 88 }),
-  service({ name: "Website IPv6", slug: "website-ipv6", url: "https://velvet-underground.example", time: 91 }),
-  service({
-    name: "API",
-    slug: "api",
-    url: "https://api.velvet-underground.example/health",
-    time: 142,
-    uptime: "99.98%",
-    uptimeMonth: "99.98%",
-    dailyMinutesDown: dailyDown([{ daysAgo: 19, minutes: 18 }]),
-  }),
-  service({
-    name: "API IPv6",
-    slug: "api-ipv6",
-    url: "https://api.velvet-underground.example/health",
-    time: 150,
-    uptime: "99.98%",
-    uptimeMonth: "99.98%",
-    dailyMinutesDown: dailyDown([{ daysAgo: 19, minutes: 18 }]),
-  }),
-  service({
-    name: "Database",
-    slug: "database",
-    url: "https://api.velvet-underground.example/health/db",
-    time: 34,
-  }),
-  service({ name: "CDN", slug: "cdn", url: "https://cdn.velvet-underground.example", time: 22 }),
-  service({ name: "CDN IPv6", slug: "cdn-ipv6", url: "https://cdn.velvet-underground.example", time: 25 }),
-  service({
-    name: "Auth",
-    slug: "auth",
-    url: "https://auth.velvet-underground.example/health",
-    status: "degraded",
-    time: 612,
-    uptime: "99.71%",
-    uptimeDay: "97.40%",
-    uptimeWeek: "99.40%",
-    uptimeMonth: "99.71%",
-    dailyMinutesDown: dailyDown([
-      { daysAgo: 0, minutes: 86 },
-      { daysAgo: 1, minutes: 64 },
-      { daysAgo: 6, minutes: 41 },
-    ]),
-  }),
-  service({
-    name: "Auth IPv6",
-    slug: "auth-ipv6",
-    url: "https://auth.velvet-underground.example/health",
-    time: 280,
-  }),
-  service({
-    name: "Mail",
-    slug: "mail",
-    url: "https://api.velvet-underground.example/health/mail",
-    time: 198,
-    uptime: "99.95%",
-    uptimeMonth: "99.95%",
-  }),
-];
-
-/** The mocked GitHub issues payload — one open incident tied to the degraded Auth service. */
-export const demoIssues = [
-  {
-    number: 128,
-    title: "Elevated login latency in eu-west — investigating",
-    html_url: `https://github.com/${DEMO_OWNER}/${DEMO_REPO}/issues/128`,
-    created_at: new Date(new Date(FIXED_NOW).getTime() - 3 * 3600 * 1000).toISOString(),
-    labels: [],
-  },
-];
-
-/** The mocked repo metadata — `created_at` sits well before the 1-year window so no ghost bars show. */
-export const demoRepo = { created_at: "2025-01-01T00:00:00Z" };
+export const demoIncidents = {
+  schemaVersion: 1,
+  generatedAt: FIXED_NOW,
+  events: [
+    {
+      id: "database-upgrade",
+      kind: "maintenance",
+      state: "scheduled",
+      title: "Database upgrade in eu-west",
+      summary: "Brief connection resets are expected while the primary fails over.",
+      affectedServiceIds: ["database"],
+      startsAt: `${DEMO_YEAR}-08-15T22:00:00.000Z`,
+      endsAt: `${DEMO_YEAR}-08-15T23:30:00.000Z`,
+    },
+  ],
+};

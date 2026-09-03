@@ -1,0 +1,209 @@
+/**
+ * The values Velvet's own tools look alike by.
+ *
+ * Declared once here and referenced from each tool's own namespace, rather than
+ * written out in each, so changing the brand is one edit rather than a search
+ * through namespaces that are not named alike.
+ *
+ * The namespaces themselves stay. --setup-* and --tool-* name the same
+ * concepts, but they belong to different surfaces and forcing one vocabulary on
+ * both would cost more than it saves. What matters is that a value exists once.
+ *
+ * A status page is not covered by this. Its palette lives in app.css and is
+ * overridden per installation, because those colours belong to whoever installs
+ * Velvet rather than to Velvet.
+ */
+
+:root {
+  /* Shared by the onboarding and the website. */
+  --velvet-accent: #e07a3f;
+  /* What is written on top of the accent. Near-black rather than the page's
+     own base, because the accent is bright enough to carry dark text and a
+     label in the page colour on it reads as a hole rather than as a word. */
+  --velvet-on-accent: #160f09;
+  /* The accent behind something rather than in front of it: the tint under the
+     page a reader is already on, and under a section's own eyebrow. */
+  --velvet-accent-tint: color-mix(in srgb, var(--velvet-accent) 12%, transparent);
+  /* The two colours the mark is drawn in, one per half of its V. They are the
+     brand's own pair rather than the accent, which is what an interface points
+     with. `site/scripts/generate-mark.ts` reads them from here, so the mark and
+     the icon follow whatever these say. */
+  --velvet-mark-blue: #778edd;
+  --velvet-mark-apricot: #faa785;
+  --velvet-text: #f2eadf;
+  --velvet-text-muted: #9c948a;
+  /* Below the muted tone: a version, a step's own paragraph, an annotation
+     nobody reads first. The mockup carries three separate tones between the
+     text colour and this one, and two of them differ by less than a reader can
+     see, so the ladder is the two steps that are actually distinguishable. */
+  --velvet-text-dim: #8a8177;
+  /* The lit edge of a raised surface, and the punctuation that leads into a
+     label. Not a text colour: it is what an edge catches, so it reads as
+     material rather than as something written. */
+  --velvet-edge: #4a3e31;
+  --velvet-surface-raised: #262019;
+  /* The four states a monitored thing is in, named once so a status page, a
+     tool, and the gallery all draw the same state in the same colour. The tools
+     also use the outage tone to mark something irreversible, because a reader
+     who has seen one should read the other the same way. */
+  --velvet-operational: #2ea043;
+  --velvet-degraded: #d29922;
+  --velvet-outage: #f85149;
+  --velvet-no-data: #5a5e6b;
+
+  /* Surfaces, from the page's own backdrop upwards. A card is barely
+     transparent, so the board behind these pages shows through and a card sits
+     on it rather than over it. `sunken` is what a picture rests on until it
+     arrives, and `rule` draws a line or an edge. */
+  --velvet-surface-card: #131109;
+  --velvet-surface-sunken: #08090c;
+  --velvet-rule: #241f18;
+  /* A band set slightly deeper than the page, which is how the surface tells
+     one section from the next without drawing a box around either. */
+  --velvet-surface-band: #100e0c;
+  /* What a dialog darkens the page with whilst it is open. */
+  --velvet-scrim: rgb(10 11 15 / 0.72);
+  /* The lamp a tool marks a live local state with, and the halo around it. */
+  --velvet-live: #75d8b2;
+  /* What a tool draws around the one option somebody has chosen. Brighter than
+     the operational green, so a choice reads as a choice rather than as a
+     service reporting itself healthy. */
+  --velvet-selection: #c9f47f;
+  /* Twice the correction a control needs when it centres a line of capitals by
+     its box, applied as block padding at the bottom. The correction is half the
+     difference between the ascender and the descender, less half the cap
+     height.
+
+     Datatype needs none. It ascends 1.0em, descends 0.3em and caps at 0.7em, so
+     the middle of its box and the middle of a capital fall on the same line and
+     the arithmetic comes out at zero. The token stays because the next face may
+     not be so obliging, and because three surfaces already read it. */
+  --velvet-cap-shift: 0em;
+
+  /* Two layers rather than one. A single wide shadow dissolves into the board
+     backdrop and leaves a card looking pasted flat; the near layer draws its
+     edge and the far one carries the height. */
+  --velvet-card-shadow:
+    0 0.5rem 1rem rgb(0 0 0 / 0.4),
+    0 1.25rem 3rem rgb(0 0 0 / 0.45);
+
+  /* Shared by the onboarding and the website, which sit on the board. */
+  --velvet-base: #0d0c0b;
+  --velvet-font: "Datatype", "Datatype Fallback", monospace;
+  --velvet-font-heading: "Workbench", "Workbench Fallback", monospace;
+  /* An uppercase label with tracking on it: a section eyebrow, a navigation
+     item, the caption under a picture. It is the one face that never sets a
+     sentence, which is what keeps a label reading as a label. */
+  --velvet-font-label: "Space Mono", monospace;
+  /* The number a step is counted with. Wide and rounded, so a figure standing
+     alone reads as an ornament rather than as data. */
+  --velvet-font-numeral: "Audiowide", sans-serif;
+  /* A value a reader takes a reading from: a table cell, a configuration key,
+     the credit at the foot of a page. */
+  --velvet-font-figure: "Doto", monospace;
+  /* The type scale, in the order it grows. The start page is where it was set,
+     and the rest of the site is measured against it rather than choosing sizes
+     of its own. A page that names a size in rem here is a page that will drift
+     the next time one of these moves. */
+  /* Below the body scale: a legend, a serial, a version beside the wordmark.
+     The tools already set their own captions at this size, so it is stated
+     here once and reached from there rather than repeated. */
+  --velvet-text-caption: 0.8125rem;
+  /* An uppercase label set in the label face: a navigation item, the version
+     beside the wordmark, the caption under a picture, the eyebrow over a
+     section. Shared rather than stated per surface, because `SiteHeader` reads
+     both of these and every Velvet surface draws that bar. Left with the site
+     alone, onboarding's version fell back to the reading size and stood at 16px
+     against the site's 13. */
+  --velvet-text-label: 0.8125rem;
+  --velvet-text-label-small: 0.6875rem;
+  /* How far apart such a label's letters stand. Three steps, because the
+     differences between .08em and .1em, or between .14em and .16em, are not
+     differences a reader can see. */
+  --velvet-tracking-label: 0.1em;
+  --velvet-tracking-eyebrow: 0.16em;
+  --velvet-tracking-wide: 0.2em;
+  /* Code, in two sizes, both larger than the prose around them rather than
+     smaller as code usually is. It is set in the dot face, and a letter built
+     from a matrix of dots needs the room to hold enough of them to be read at
+     a glance.
+
+     A block is the smaller of the two, because it is read line by line down a
+     column where every line is code and nothing has to stand out from anything.
+     A word of code inside a sentence is the larger, because it has to hold its
+     own against the prose it interrupts.
+
+     Every word of code on the site reads the second of these, so the size is
+     one value rather than a fraction each surface takes of whatever it sits in.
+     Stated absolutely for that reason: as a share of its surroundings, the same
+     word came out at one size in a paragraph and another in an opening line. */
+  --velvet-text-code: 1.3125rem;
+  --velvet-text-code-inline: 1.375rem;
+  /* The scale a surface somebody works in is read at.
+     A page and a form are not read the same way. A page is read, and a reading
+     size suits it; a form is worked through, and the same size spends room on
+     every label, hint and field until the five steps are a good deal longer to
+     get down. Tried as one scale on 2026-08-12 and taken back the same day:
+     everything in onboarding came out a quarter larger, which is a different
+     thing from a step.
+     The site states its own values over these, under the same names, so there
+     is one vocabulary and two scales rather than two vocabularies. */
+  --velvet-text-small: 0.9375rem;
+  --velvet-text-body: 1rem;
+  --velvet-text-copy: 1.25rem;
+  /* The step between a paragraph and a heading, for the one line a page opens
+     with. Nothing else stood between 1.25rem and the 1.5rem floor of
+     `--velvet-text-heading`, which left a lead either reading as body copy or
+     as a heading it is not. */
+  --velvet-text-lead: 1.5rem;
+  --velvet-text-heading: clamp(1.5rem, 3vw, 1.875rem);
+  --velvet-text-intro: 2rem;
+  --velvet-text-title: clamp(2rem, 6vw, 3rem);
+  /* A glyph standing beside text rather than in it: a section icon, the number
+     of a step, the mark on a notice. */
+  --velvet-text-ornament: 1.75rem;
+
+  /* One width for every Velvet surface, and the inset that keeps it off the
+     window edge on a narrow screen. */
+  --velvet-page-width: 1280px;
+  --velvet-page-inset: clamp(1rem, 5vw, 4rem);
+
+  /* A name or a filename set in a sentence. The tint is mixed from the colour
+     of the text it stands in, so the same three values carry a code word on a
+     card, in a notice, and in an opening paragraph without any of them naming a
+     colour of its own. Stated here rather than beside each of those, because
+     they were three separate sets of values before and only one of them drew a
+     background at all. */
+  --velvet-code-tint: color-mix(in srgb, currentColor 10%, transparent);
+  --velvet-code-radius: 0.5rem;
+  /* A pixel less at the top and at the right than at the bottom and the left.
+     The four sides are equal on paper and do not read as equal: the face sits
+     high in its line box and its letters end short of their advance, so the
+     field carries more air above and after the word than below and before it.
+     The pixel comes off the two sides that have it to spare. */
+  --velvet-code-inset: calc(0.125em - 1px) calc(0.375em - 1px) 0.125em 0.375em;
+
+  /* The setup namespace, which the onboarding and the website both draw in.
+     Declared here rather than in each of them, because both stated the same
+     twelve aliases and a comment in one of them said so without anything
+     making it true. --setup-text-lead had already drifted apart by the time
+     that was noticed.
+
+     Two names are deliberately absent and stay with the surface that sets
+     them. --setup-control-height differs because a form and a page are worked
+     with differently, and --setup-text-lead because of the two scales the type
+     section above describes: one vocabulary, two scales. A surface that needs
+     its own value states it after this file, under the same name. */
+  --setup-accent: var(--velvet-accent);
+  --setup-base: var(--velvet-base);
+  --setup-panel: var(--velvet-surface-card);
+  --setup-panel-raised: var(--velvet-surface-raised);
+  --setup-text: var(--velvet-text);
+  --setup-muted: var(--velvet-text-muted);
+  --setup-font: var(--velvet-font);
+  --setup-heading-font: var(--velvet-font-heading);
+  --setup-text-small: var(--velvet-text-small);
+  --setup-text-body: var(--velvet-text-body);
+  --setup-text-copy: var(--velvet-text-copy);
+  --setup-text-intro: var(--velvet-text-intro);
+}

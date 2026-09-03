@@ -1,13 +1,13 @@
 /**
  * Velvet runtime configuration.
  *
- * The deployed bundle is generic: it loads `config.json` (served next to the
- * bundle, generated from a consumer's `.upptimerc.yml` by the Velvet Action) and
- * themes itself + points its data fetches at the consumer's monitoring repo.
- * Nothing about a specific project is baked into the build.
+ * A published page reads `config.json`, which the Velvet Action generates for
+ * the repository it is published from. Nothing about a specific installation is
+ * baked into the build, and nothing about appearance is in here at all: a page
+ * is published in a theme, and a theme carries its own.
  */
 
-import { tokenCssVars } from "./tokens";
+import type { FetchImplementation } from "./fetch.js";
 import type { RangeKey } from "./types";
 
 /**
@@ -18,49 +18,54 @@ import type { RangeKey } from "./types";
 export type VelvetLayout = "grouped" | "cards";
 
 export interface VelvetConfig {
-  /** GitHub owner of the Upptime monitoring repo to read data + issues from. */
+  /** GitHub owner of the repository that stores Velvet data. */
   owner: string;
-  /** Repository name of the Upptime monitoring repo. */
+  /** Repository name that stores Velvet data. */
   repo: string;
   /** Canonical public URL of the status page (custom domain or GitHub Pages URL); drives SEO tags. */
   url?: string;
-  /** Branch the monitoring data (`history/summary.json`) lives on. */
+  /** Branch the versioned Velvet data directory lives on. */
   dataBranch: string;
+  /** Base URL containing status.json, response-times.json, and incidents.json. */
+  dataBaseUrl: string;
   /** Brand name shown in the navbar. */
   name: string;
   /** Optional logo URL shown in the navbar. */
   logoUrl?: string;
   /** Logo height in pixels (width scales proportionally). */
   logoHeight: number;
-  /** Show the "Powered by Velvet + Upptime" credit in the footer. */
-  showPoweredBy: boolean;
-  /** Show the Subscribe (RSS) link in the footer. */
-  showSubscribe: boolean;
+  /** Show the "Powered by Velvet" credit in the footer. */
+  /**
+   * The running number this installation was issued, if it has one.
+   *
+   * Written into velvet.lock.json when the setup service creates the
+   * repository and read from there at build time. Absent for installations
+   * made before serials existed and for repositories assembled by hand.
+   */
+  serial?: number;
   /** Navbar links. */
   navbar: Array<{ title: string; href: string }>;
+  /**
+   * The theme this installation publishes in, named by its directory.
+   *
+   * A name no installed theme answers to stops the build, because a silent
+   * fallback would publish somebody else's theme under this installation's own
+   * domain without anybody being able to tell.
+   */
+  theme: string;
+  /**
+   * What has been set on that theme, keyed by the feature it belongs to.
+   *
+   * Absent where nothing was set. The build writes each of these into the page
+   * as the custom property its feature names, so nothing reads them at runtime.
+   */
+  themeSettings?: Record<string, string | number | boolean>;
   /** Card layout: one grouped card (default) or one card per service. */
   layout: VelvetLayout;
   /** Range pre-selected on first visit, before the visitor picks one themselves. */
   defaultRange: RangeKey;
-  /** Theme colours + optional font families. */
-  theme: {
-    accent: string;
-    accentDeg: string;
-    accentDown: string;
-    fontSans?: string;
-    fontMono?: string;
-  };
-  /** Per-service-slug Phosphor icon class overrides (merged over the defaults). */
+  /** Per-service-ID Phosphor icon class overrides (merged over the defaults). */
   icons: Record<string, string>;
-  /**
-   * Umami web analytics. Both fields are required to load the tracker; the whole
-   * block is omitted from `config.json` when not configured.
-   * @property websiteId - the Umami site's `data-website-id`
-   * @property src - full URL of the Umami tracking script (e.g. `https://analytics.example.com/script.js`)
-   */
-  umami?: { websiteId: string; src: string };
-  /** Google Analytics 4 measurement ID (e.g. `G-XXXXXXXXXX`); absent when not configured. */
-  googleAnalytics?: string;
   /**
    * Optional SEO overrides. Each field overrides a value that is otherwise
    * auto-derived: `title` → `<name> — Status`, `description` → a line built from
@@ -70,20 +75,23 @@ export interface VelvetConfig {
   seo?: { title?: string; description?: string; image?: string };
 }
 
-const DEFAULTS: Omit<VelvetConfig, "owner" | "repo"> = {
+/**
+ * What a configuration is filled up with where it says nothing.
+ *
+ * `theme` is absent because there is no default: a page is published in the
+ * theme its configuration names, and a configuration naming none is refused by
+ * the contract before it ever reaches here.
+ */
+const DEFAULTS: Omit<
+  VelvetConfig,
+  "owner" | "repo" | "dataBaseUrl" | "theme"
+> = {
   dataBranch: "main",
   name: "Status",
   navbar: [{ title: "Status", href: "/" }],
   layout: "grouped",
   defaultRange: "month",
   logoHeight: 72,
-  showPoweredBy: true,
-  showSubscribe: true,
-  theme: {
-    accent: "#6366f1",
-    accentDeg: "#d29922",
-    accentDown: "#f85149",
-  },
   icons: {},
 };
 
@@ -93,38 +101,30 @@ const DEFAULTS: Omit<VelvetConfig, "owner" | "repo"> = {
  * @returns the merged config. Throws if `config.json` is missing `owner`/`repo`,
  *   since without them there is no data source to render.
  */
-export async function loadConfig(): Promise<VelvetConfig> {
-  const res = await fetch("config.json", { cache: "no-cache" });
+export async function loadConfig(
+  fetchImplementation: FetchImplementation = globalThis.fetch,
+): Promise<VelvetConfig> {
+  const res = await fetchImplementation("config.json", { cache: "no-cache" });
   if (!res.ok) throw new Error(`config.json ${res.status}`);
-  const raw = (await res.json()) as Partial<VelvetConfig>;
+  const raw = (await res.json()) as Partial<VelvetConfig> & {
+    showSubscribe?: unknown;
+  };
+  Reflect.deleteProperty(raw, "showSubscribe");
   if (!raw.owner || !raw.repo) throw new Error("config.json must set owner and repo");
+  if (!raw.theme) throw new Error("config.json must name the theme the page is published in");
+  const dataBranch = raw.dataBranch ?? DEFAULTS.dataBranch;
+  const dataBaseUrl =
+    raw.dataBaseUrl?.replace(/\/+$/, "") ??
+    `https://raw.githubusercontent.com/${encodeURIComponent(raw.owner)}/${encodeURIComponent(raw.repo)}/${encodeURIComponent(dataBranch)}/velvet-data/v1`;
   return {
     ...DEFAULTS,
     ...raw,
     owner: raw.owner,
     repo: raw.repo,
-    theme: { ...DEFAULTS.theme, ...raw.theme },
+    theme: raw.theme,
+    dataBranch,
+    dataBaseUrl,
     icons: { ...DEFAULTS.icons, ...raw.icons },
     navbar: raw.navbar ?? DEFAULTS.navbar,
   };
-}
-
-/**
- * Apply theme colours and fonts as CSS custom properties on the document root.
- * Called once before first render so the page paints in the consumer's brand.
- */
-export function applyTheme(config: VelvetConfig): void {
-  const root = document.documentElement;
-  root.style.setProperty("--accent", config.theme.accent);
-  root.style.setProperty("--accent-deg", config.theme.accentDeg);
-  root.style.setProperty("--accent-down", config.theme.accentDown);
-  if (config.theme.fontSans) root.style.setProperty("--font-sans", config.theme.fontSans);
-  if (config.theme.fontMono) root.style.setProperty("--font-mono", config.theme.fontMono);
-  root.style.setProperty("--logo-height", `${config.logoHeight}px`);
-  // Shared layout tokens (bar geometry, type scale, pill styling) — the very values
-  // the OG card reads from `lib/tokens`, applied here as CSS custom properties so the
-  // page and the social card render from one definition.
-  for (const [name, value] of Object.entries(tokenCssVars())) {
-    root.style.setProperty(name, value);
-  }
 }

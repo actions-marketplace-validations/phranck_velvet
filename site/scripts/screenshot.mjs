@@ -1,36 +1,73 @@
 /**
  * Regenerate the README screenshot from a demo status page.
  *
- * This drives the REAL Velvet pipeline end to end, so it doubles as a smoke test:
- *   1. run `generate-config.mjs` on `demo/.upptimerc.yml` (the same step the
- *      template's velvet.yml runs) → `dist/config.json`,
- *   2. serve the built `dist/`,
- *   3. render it in headless Chromium with the demo monitoring data
- *      (`demo/fixtures.mjs`) fed in via request mocks and the clock frozen so the
- *      result is byte-stable,
+ * This drives the real Velvet pipeline end to end, so it doubles as a smoke
+ * test:
+ *   1. run `generate-config.mjs` on `demo/velvet.yml`, which is the step an
+ *      installation's own `velvet.yml` runs,
+ *   2. build the page from that configuration and the contract-valid demo
+ *      documents in `demo/fixtures.mjs`, which is what the Action does,
+ *   3. serve the build and render it in headless Chromium with the clock frozen
+ *      so the result is byte-stable,
  *   4. frame the page on a gradient (rounded corners + shadow),
  *   5. write `docs/screenshot.png`.
  *
- * Requires a prior `vite build` (the CI workflow builds first). Run: `npm run screenshot`.
+ * The page fetches nothing: it is published in a theme, and a theme is rendered
+ * at build time from documents the build was given. What used to be checked by
+ * intercepting three requests is therefore checked by reading the page.
+ *
+ * Run: `bun run screenshot`.
  */
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
-import { readFile, writeFile, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { DEMO_OWNER, DEMO_REPO, FIXED_NOW, demoIssues, demoRepo, demoSummary } from "../demo/fixtures.mjs";
+import { build } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+
+import { themeStatusPage, themeNamedIn } from "../vite.theme-page.js";
+import { phosphorWoff2Only } from "../vite.static-tool.js";
+import {
+  FIXED_NOW,
+  demoIncidents,
+  demoResponseTimes,
+  demoStatus,
+} from "../demo/fixtures.mjs";
 
 const SITE = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DIST = join(SITE, "dist");
 const OUT = resolve(SITE, "..", "docs", "screenshot.png");
+/**
+ * The same capture without the window around it, for the start page.
+ *
+ * The README wants a window, because it is read on a page that has none. The
+ * start page puts the picture behind a monitor of its own, and a second frame
+ * inside that one would read as a screen showing a screenshot rather than as a
+ * screen showing the page.
+ */
+const SCREEN_OUT = resolve(SITE, "src", "website", "assets", "screenshot-screen.png");
 
 /** CSS px width the demo page renders at; the column (max 760) sits centred with margin. */
 const PAGE_W = 1180;
 /** CSS px height captured — shows logo, hero, range bar, and the first cards. */
 const PAGE_H = 760;
-/** Padding around the framed card, in CSS px. */
-const FRAME_PAD = 88;
+/** Four by three, the proportion of the tube the start page shows it in. */
+const SCREEN_H = Math.round((PAGE_W * 3) / 4);
+/**
+ * Transparent room around the window, in CSS px, sized to hold its drop shadow.
+ *
+ * The picture carries no background of its own. Whatever displays it supplies
+ * that, which is what lets the website run its own tint out to both edges of
+ * the window behind an unchanged screenshot, and lets the README sit the same
+ * image on whichever GitHub theme the reader uses.
+ */
+const FRAME_PAD = 80;
+/** The shadow reaches further down than sideways, so the bottom gets more. */
+const FRAME_PAD_BOTTOM = 130;
 
 const MIME = {
   ".html": "text/html",
@@ -75,35 +112,107 @@ async function serveDist() {
   return { base: `http://localhost:${server.address().port}`, close: () => server.close() };
 }
 
-/** A 200 JSON route fulfilment. */
-const json = (data) => ({ status: 200, contentType: "application/json", body: JSON.stringify(data) });
-
 async function main() {
-  // 1. Real config pipeline (also the smoke test): demo .upptimerc.yml → dist/config.json.
-  execFileSync("node", ["scripts/generate-config.mjs", "demo/.upptimerc.yml", "dist/config.json"], {
+  // 1. The real configuration pipeline, which is also the first smoke test:
+  //    the demo velvet.yml through the same generator an installation runs.
+  const workspace = await mkdtemp(join(tmpdir(), "velvet-screenshot-"));
+  const configPath = join(workspace, "config.json");
+  const dataPath = join(workspace, "data");
+  execFileSync(process.execPath, ["scripts/generate-config.mjs", "demo/velvet.yml", configPath], {
     cwd: SITE,
     stdio: "inherit",
+  });
+
+  // 2. The documents the Action checks out, written where the build reads them.
+  await mkdir(dataPath, { recursive: true });
+  for (const [name, document] of [
+    ["status.json", demoStatus],
+    ["response-times.json", demoResponseTimes],
+    ["incidents.json", demoIncidents],
+  ]) {
+    await writeFile(join(dataPath, name), JSON.stringify(document));
+  }
+
+  // 3. The build itself, driven exactly as `vite.config.ts` drives it, with the
+  //    demo configuration in place of the one in `public/`.
+  const theme = themeNamedIn(configPath);
+  assert.ok(theme, "demo/velvet.yml must name the theme its page is published in");
+  await build({
+    root: SITE,
+    configFile: false,
+    logLevel: "silent",
+    base: "./",
+    plugins: [
+      phosphorWoff2Only,
+      svelte(),
+      themeStatusPage({ root: SITE, configPath, dataPath, theme }),
+    ],
+    build: { outDir: DIST, emptyOutDir: true },
   });
 
   const site = await serveDist();
   const browser = await chromium.launch();
   try {
-    const ctx = await browser.newContext({ viewport: { width: PAGE_W, height: PAGE_H }, deviceScaleFactor: 1.5 });
+    const ctx = await browser.newContext({
+      viewport: { width: PAGE_W, height: PAGE_H },
+      deviceScaleFactor: 1.5,
+      reducedMotion: "reduce",
+      timezoneId: "UTC",
+    });
     const page = await ctx.newPage();
     await page.clock.setFixedTime(new Date(FIXED_NOW));
 
-    // Feed the demo monitoring data: summary.json (GitHub raw) + issues/repo (GitHub API).
-    await page.route("**/raw.githubusercontent.com/**", (r) => r.fulfill(json(demoSummary)));
-    await page.route("**/api.github.com/**", (r) =>
-      r.fulfill(json(r.request().url().includes("/issues") ? demoIssues : demoRepo)),
-    );
+    const offsiteRequests = [];
+    page.on("request", (request) => {
+      const url = request.url();
+      if (!url.startsWith(site.base)) offsiteRequests.push(url);
+    });
 
     await page.goto(site.base, { waitUntil: "load" });
-    await page.waitForSelector(".card");
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500); // let the icon font + bars settle
 
+    // A published page asks nobody for anything: its data was rendered into it
+    // and its faces ship beside it.
+    assert.deepEqual(offsiteRequests, []);
+
+    // Every service the demo configuration names is on the page, with the
+    // installation's own name above them.
+    // Read as the source rather than as rendered: a theme may set its headings
+    // in capitals, and what is asserted here is what the page says.
+    const text = await page.evaluate(() => document.body.textContent ?? "");
+    assert.match(text, /Velvet Underground Inc\./);
+    for (const service of demoStatus.services) {
+      assert.match(text, new RegExp(service.name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")));
+    }
+
     const shot = await page.screenshot({ type: "png" });
+
+    // The start page's copy is taken again at the proportion a cathode ray tube
+    // has, so the picture fills the screen without being stretched into it. The
+    // window above keeps the wider frame it was composed for.
+    await page.setViewportSize({ width: PAGE_W, height: SCREEN_H });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(150);
+    const screenShot = await page.screenshot({ type: "png" });
+    await writeFile(SCREEN_OUT, screenShot);
+    console.log(
+      `velvet: wrote ${SCREEN_OUT} (${(screenShot.length / 1024).toFixed(0)} KB)`,
+    );
+
+    // Nothing may reach past the edge of a phone, which is what a status page
+    // is most often opened on.
+    await page.setViewportSize({ width: 390, height: PAGE_H });
+    await page.waitForTimeout(150);
+    const narrowLayout = await page.evaluate(() => ({
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+    }));
+    assert.ok(
+      narrowLayout.documentWidth <= narrowLayout.viewportWidth,
+      `narrow layout should not create horizontal scrolling: ${JSON.stringify(narrowLayout)}`,
+    );
+    await page.setViewportSize({ width: PAGE_W, height: PAGE_H });
 
     // 2. Frame the page in a macOS-style window (traffic lights + Finder-like toolbar)
     //    sitting on a gradient with rounded OUTER corners and a soft shadow.
@@ -111,7 +220,7 @@ async function main() {
     const frame = await ctx.newPage();
     await frame.setViewportSize({
       width: PAGE_W + FRAME_PAD * 2 + 40,
-      height: PAGE_H + BAR_H + FRAME_PAD * 2 + 40,
+      height: PAGE_H + BAR_H + FRAME_PAD + FRAME_PAD_BOTTOM + 40,
     });
     const chevL = `<svg width="8" height="13" viewBox="0 0 8 13" fill="none"><path d="M6.5 1 1.5 6.5 6.5 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     const chevR = `<svg width="8" height="13" viewBox="0 0 8 13" fill="none"><path d="M1.5 1 6.5 6.5 1.5 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -121,11 +230,15 @@ async function main() {
       `<!doctype html><html><head><meta charset="utf-8"><style>
         *{margin:0;box-sizing:border-box}
         body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-        #frame{display:inline-block;padding:${FRAME_PAD}px;border-radius:34px;
-          background:linear-gradient(135deg,#5b21b6 0%,#7c3aed 28%,#c026d3 70%,#ec4899 100%)}
+        /* No background of its own. The transparent margin exists only so the
+           shadow is not clipped, which leaves whatever displays the picture
+           free to put its own surface behind it. */
+        #frame{display:inline-block;
+          padding:${FRAME_PAD}px ${FRAME_PAD}px ${FRAME_PAD_BOTTOM}px;
+          background:transparent}
         #win{width:${PAGE_W}px;border-radius:12px;overflow:hidden;
           border:1px solid rgba(255,255,255,.08);
-          box-shadow:0 60px 140px rgba(0,0,0,.55),0 14px 40px rgba(0,0,0,.45)}
+          box-shadow:0 34px 78px rgba(0,0,0,.6),0 10px 26px rgba(0,0,0,.5)}
         #bar{height:${BAR_H}px;display:flex;align-items:center;gap:18px;padding:0 20px;
           position:relative;background:#2b2b31;border-bottom:1px solid rgba(0,0,0,.45)}
         .lights{display:flex;gap:8px}
@@ -162,6 +275,11 @@ async function main() {
       execFileSync("pngquant", ["--quality=80-96", "--force", "--strip", "--output", OUT, OUT], {
         stdio: "ignore",
       });
+      execFileSync(
+        "pngquant",
+        ["--quality=80-96", "--force", "--strip", "--output", SCREEN_OUT, SCREEN_OUT],
+        { stdio: "ignore" },
+      );
       console.log(`velvet: compressed to ${((await stat(OUT)).size / 1024).toFixed(0)} KB`);
     } catch {
       console.log("velvet: pngquant not found — left PNG uncompressed");

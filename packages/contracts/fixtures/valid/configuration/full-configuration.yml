@@ -1,0 +1,41 @@
+schemaVersion: 1
+repository:
+  owner: example
+  name: status.example.com
+statusPage:
+  name: Example
+  theme: velvet
+  customDomain: status.example.com
+  logoUrl: https://example.com/logo.png
+  logoHeight: 64
+  layout: cards
+  defaultRange: 90d
+  navigation: []
+  icons:
+    backend: ph-gear-six
+    dashboard: ph-gauge
+    website: ph-globe
+    database: ph-database
+    storage: ph-hard-drives
+services:
+  - name: Website
+    url: https://api.example.com/health/website
+  - name: Dashboard
+    url: https://api.example.com/health/dashboard
+  - name: Backend
+    url: https://api.example.com/health/backend
+  - name: Database
+    url: https://api.example.com/health/db
+  - name: Storage
+    url: https://api.example.com/health/storage
+incidents:
+  failureThreshold: 3
+  recoveryThreshold: 2
+  incidentLabel: incident
+  maintenanceLabel: maintenance
+history:
+  retentionDays: 180
+gallery:
+  listed: true
+updates:
+  automaticSecurityUpdates: false

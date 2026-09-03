@@ -1,0 +1,59 @@
+/**
+ * What a Velvet surface starts from: the faces, the colour scheme, and the
+ * size it is read at.
+ *
+ * Loaded by velvet.li and by browser onboarding, which is what makes the two
+ * one surface rather than two that happen to agree. Separate from
+ * velvet-tokens.css so that a surface drawing its own frame can share the
+ * values without taking these rules with them.
+ */
+@import "./velvet-retro-typefaces.css";
+
+:root {
+  color-scheme: dark;
+  font-family: var(--velvet-font);
+  background: var(--velvet-base);
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  /* Stated on `body` as well as on `:root` above, because `app.css` sets a face
+     on `body` for the status page, and an element's own rule beats anything it
+     would otherwise inherit. Without this a surface's `body` named a face it
+     never fetches. */
+  font-family: var(--velvet-font);
+}
+
+/* The reading size, on `body` alone and never on `html`.
+   `html` is the root every `rem` on the page is measured against. A size given
+   there in `rem` is measured against itself, so `1.25rem` turns 16px into 20 and
+   every other `rem` on the page grows by a quarter with it. Set here for a
+   moment on 2026-08-12, it made every text on velvet.li a quarter too large. */
+body {
+  font-size: var(--velvet-text-body);
+}
+
+/**
+ * Every heading, in the heading face.
+ *
+ * `font-weight` is stated because a browser sets a heading in bold by default
+ * and Workbench publishes one weight. Left at the default, the browser draws
+ * the missing weight itself by thickening the one it has.
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--velvet-font-heading);
+  font-weight: 400;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}

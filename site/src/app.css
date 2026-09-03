@@ -1,25 +1,50 @@
+@import "./lib/velvet-typefaces.css";
+/*
+  The values a theme replaces, derived from the same resolver that replaces
+  them. Written by scripts/write-theme-defaults.ts; see the file itself for why
+  they are not stated here.
+*/
+@import "./lib/velvet-theme-defaults.generated.css";
+
+/*
+  What no theme touches. Every name below is either derived from one the theme
+  sets, or belongs to the page rather than to the palette, which is why these
+  are written by hand whilst the ones above are not.
+*/
 :root {
-  --accent: #6366f1;
   --accent-bright: color-mix(in srgb, var(--accent), #ffffff 16%);
-  --accent-deg: #d29922;
-  --accent-down: #f85149;
-
-  --bg: #0a0b0f;
-  --surface: rgba(14, 16, 21, 0.82);
-  --surface-solid: #0e1015;
-  --surface-2: #0b0d12;
-  --border: #1c2029;
-  --border-soft: #14171f;
-  --popover-bg: #1e222c;
-  --popover-border: #3a4150;
+  /* The neutral a planned maintenance window is drawn in. Not a theme value:
+     the other three grid states are configurable and this one is deliberately
+     not, because maintenance is an event rather than a health state. */
+  --grid-maintenance: #8b919b;
+  --accent-deg: var(--grid-degraded);
+  --accent-down: var(--grid-outage);
+  --bg: var(--background-end);
+  --surface: var(--card-background);
+  --surface-solid: var(--card-background);
+  --surface-2: color-mix(in srgb, var(--card-background), var(--background-end) 45%);
+  --border: var(--card-border);
+  --border-soft: var(--card-separator);
+  --popover-bg: color-mix(in srgb, var(--card-background), var(--text-primary) 9%);
+  --popover-border: color-mix(in srgb, var(--card-border), var(--text-primary) 16%);
   --logo-height: 72px;
+  /* How long a service panel takes to open or close. The chevron above it and
+     the expand-all control turn in the same time, so the three read as one
+     movement. */
+  --velvet-disclosure-duration: 400ms;
 
-  --text: #e8eaed;
-  --text-muted: #8b919b;
-  --text-faint: #565b65;
+  --text: var(--text-primary);
+  --text-muted: var(--text-secondary);
+  --text-faint: var(--text-tertiary);
 
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Only faces a reader already has. This shell fetches no typeface at all: a
+     design brings its own and names them itself, and an installation may name
+     one through `fontSans`, which `config.ts` writes over this. Naming a face
+     here that nothing fetches sets the page in the next one along whilst the
+     stylesheet reads as though the named one were in use. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* `--font-mono` is not named here. It comes from velvet-typefaces.css, which
+     this file imports, so every surface sets its monospace in one face. */
 }
 
 * {
@@ -32,65 +57,58 @@ body {
   padding: 0;
 }
 
-body {
-  min-height: 100vh;
-  background-color: #0a0b0f;
-  background-image:
-    radial-gradient(
-      52% 44% at 12% 0%,
-      color-mix(in srgb, var(--accent) 13%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      46% 40% at 88% 4%,
-      color-mix(in srgb, var(--accent-bright) 10%, transparent),
-      transparent 64%
-    ),
-    radial-gradient(
-      80% 60% at 50% 110%,
-      color-mix(in srgb, var(--accent) 8%, transparent),
-      transparent 72%
-    ),
-    radial-gradient(125% 85% at 50% -12%, #1c2033 0%, #0e1018 46%, #0a0b0f 100%);
-  background-attachment: fixed;
-  background-repeat: no-repeat;
-  color: var(--text);
-  font-size: 18px;
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+/* The base colour sits here rather than on the body, because the layer below
+   paints behind the body's own background and would be hidden by it. */
+html {
+  background-color: var(--background-end);
 }
 
-/* A slow, very subtle drifting glow so the backdrop breathes instead of sitting flat. */
+/*
+  The backdrop the status page stands on, as a layer of its own behind the
+  content.
+
+  A layer, rather than the body's own background, because a background belongs
+  to the paint of the element carrying it: everything that repaints the page
+  repaints all four of these gradients across the whole window. Opening a
+  service reflows the page on every frame, so the page paid that bill sixty
+  times a second. Traced on a published page, eight expand-all cycles cost
+  5809ms of rasterisation this way and 485ms as a layer, against 12ms of layout
+  either way.
+
+  `background-attachment: fixed` is not the same thing and does not help. It
+  decides where the backdrop sits, not which layer it is rasterised into; the
+  same trace measured 7127ms with it and 5809ms without.
+
+  velvet-backdrop.css does this for the website and the onboarding, which load
+  it in place of this one.
+*/
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    40% 34% at 28% 18%,
-    color-mix(in srgb, var(--accent-bright) 8%, transparent),
-    transparent 70%
-  );
-  animation: velvet-drift 24s ease-in-out infinite alternate;
+  background-image:
+    var(--cloudy-blobs),
+    linear-gradient(
+      180deg,
+      var(--background-start) 0%,
+      var(--background-end) 100%
+    );
+  background-repeat: no-repeat;
 }
 
-@keyframes velvet-drift {
-  from {
-    transform: translate3d(-4%, -2%, 0);
-    opacity: 0.55;
-  }
-  to {
-    transform: translate3d(6%, 3%, 0);
-    opacity: 1;
-  }
-}
+body {
+  min-height: 100vh;
+  color: var(--text);
+  font-size: 18px;
+  /* The status page's face, and only the status page's. `config.ts` writes an
+     installation's own choice into this token.
 
-@media (prefers-reduced-motion: reduce) {
-  body::before {
-    animation: none;
-  }
+     The onboarding and the site both import this file for its palette and each
+     states its own face after it, because this shell fetches none. */
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 a {

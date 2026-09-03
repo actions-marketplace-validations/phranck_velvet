@@ -1,28 +1,87 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { load } from "js-yaml";
+
+import { parseVelvetConfiguration } from "@velvet/contracts";
 
 /**
- * Generate Velvet's runtime `config.json` from a consumer's Upptime `.upptimerc.yml`.
+ * Generates Velvet's runtime `config.json` from `velvet.yml`.
  *
- * Velvet-specific options live under `status-website.velvet` so the file stays a
- * valid Upptime config. Everything else (owner, repo, name, logo, navbar) is read
- * from the standard Upptime fields.
+ * The input is validated through `@velvet/contracts` before anything is
+ * written, and the page reads its public data from the `velvet-data` branch the
+ * monitor owns. A file that does not validate stops the build rather than
+ * producing a page from a configuration nobody checked.
  *
- * Usage: node generate-config.mjs <.upptimerc.yml> <out/config.json>
+ *
+ * Usage: bun generate-config.mjs <velvet.yml> <out/config.json>
  */
-const [, , inputPath = ".upptimerc.yml", outputPath = "public/config.json"] = process.argv;
+const [, , inputPath = "velvet.yml", outputPath = "public/config.json"] =
+  process.argv;
 
-const rc = load(readFileSync(inputPath, "utf8")) ?? {};
-if (!rc.owner || !rc.repo) {
-  throw new Error("`.upptimerc.yml` must set `owner` and `repo`");
+/**
+ * The installation's running number, read from the lock beside the
+ * configuration.
+ *
+ * Absent for anything installed before serials existed, and for anyone who
+ * assembled a repository by hand, so a missing file or field is ordinary rather
+ * than a fault. The page then shows no number instead of claiming one.
+ */
+function readSerial(configurationPath) {
+  try {
+    const lock = JSON.parse(
+      readFileSync(join(dirname(configurationPath), "velvet.lock.json"), "utf8"),
+    );
+    return Number.isSafeInteger(lock.serial) && lock.serial > 0 ? lock.serial : null;
+  } catch {
+    return null;
+  }
 }
 
-const sw = rc["status-website"] ?? {};
-const velvet = sw.velvet ?? {};
+const serial = readSerial(inputPath);
+const source = readFileSync(inputPath, "utf8");
+const parsed = parseVelvetConfiguration(source);
+if (!parsed.success) {
+  throw new Error(
+    `Invalid velvet.yml:\n${parsed.errors
+      .map((error) => `${error.code} at ${error.path}: ${error.message}`)
+      .join("\n")}`,
+  );
+}
+const configuration = parsed.data;
+const owner = configuration.repository.owner;
+const repo = configuration.repository.name;
+
+const sw = {
+  cname: configuration.statusPage.customDomain,
+  name: configuration.statusPage.name,
+  logoUrl: configuration.statusPage.logoUrl,
+  navbar: configuration.statusPage.navigation,
+};
+const velvet = {
+  theme: configuration.statusPage.theme,
+  themeSettings: configuration.statusPage.themeSettings,
+  layout: configuration.statusPage.layout,
+  defaultRange: configuration.statusPage.defaultRange,
+  logoHeight: configuration.statusPage.logoHeight,
+  icons: configuration.statusPage.icons,
+  seo: configuration.statusPage.seo,
+};
+/**
+ * Where a published page reads its data from.
+ *
+ * The branch and the path inside it are fixed, because the monitor owns that
+ * branch and writes nowhere else. They were configurable for the sake of the
+ * foreign format, which allowed data anywhere, and every value but this one
+ * described a repository Velvet does not produce.
+ */
+const dataBranch = "velvet-data";
+const dataPath = "velvet-data/v1";
+const dataBaseUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(dataBranch)}/${dataPath
+  .split("/")
+  .map(encodeURIComponent)
+  .join("/")}`;
 
 const subst = (s) =>
-  typeof s === "string" ? s.replaceAll("$OWNER", rc.owner).replaceAll("$REPO", rc.repo) : s;
+  typeof s === "string" ? s.replaceAll("$OWNER", owner).replaceAll("$REPO", repo) : s;
 
 // Accept either the internal range key (`quarter`) or the user-facing label
 // (`90d`) for `velvet.defaultRange`; fall back to the 30d view on anything else.
@@ -40,14 +99,14 @@ const normalizeRange = (value) => {
 // else a project page). Powers the SEO canonical/og:url tags and the sitemap.
 const siteUrl = (() => {
   if (sw.cname) return `https://${sw.cname}/`;
-  const owner = String(rc.owner).toLowerCase();
-  return String(rc.repo).toLowerCase() === `${owner}.github.io`
-    ? `https://${owner}.github.io/`
-    : `https://${owner}.github.io/${rc.repo}/`;
+  const normalizedOwner = String(owner).toLowerCase();
+  return String(repo).toLowerCase() === `${normalizedOwner}.github.io`
+    ? `https://${normalizedOwner}.github.io/`
+    : `https://${normalizedOwner}.github.io/${repo}/`;
 })();
 
 // SEO overrides (all optional). Only the fields the consumer set are emitted; the
-// rest fall back to auto-derived values in generate-seo.mjs.
+// rest fall back to auto-derived values in generate-seo.ts.
 const seo = {};
 for (const key of ["title", "description", "image"]) {
   const value = velvet.seo?.[key];
@@ -55,37 +114,30 @@ for (const key of ["title", "description", "image"]) {
 }
 
 const config = {
-  owner: rc.owner,
-  repo: rc.repo,
+  owner,
+  repo,
   url: siteUrl,
-  dataBranch: velvet.dataBranch ?? "main",
-  name: sw.name ?? rc.repo,
+  dataBranch,
+  dataBaseUrl,
+  name: sw.name ?? repo,
   logoUrl: sw.logoUrl,
   navbar: Array.isArray(sw.navbar)
     ? sw.navbar.map((n) => ({ title: n.title, href: subst(n.href) }))
     : [{ title: "Status", href: "/" }],
   layout: velvet.layout === "cards" ? "cards" : "grouped",
+  // Carried through untouched: whether a theme answers to the name is the
+  // build's question, and it stops rather than guessing.
+  theme: velvet.theme,
+  // Only where something was set. Which keys a theme offers is its own answer,
+  // so the build holds these against its feature table and stops on a fault.
+  ...(velvet.themeSettings && Object.keys(velvet.themeSettings).length > 0
+    ? { themeSettings: velvet.themeSettings }
+    : {}),
   defaultRange: normalizeRange(velvet.defaultRange),
   logoHeight: typeof velvet.logoHeight === "number" ? velvet.logoHeight : 72,
-  showPoweredBy: velvet.showPoweredBy !== false,
-  showSubscribe: velvet.showSubscribe !== false,
-  theme: {
-    accent: velvet.accent ?? "#6366f1",
-    accentDeg: velvet.accentDeg ?? "#d29922",
-    accentDown: velvet.accentDown ?? "#f85149",
-    ...(velvet.fontSans ? { fontSans: velvet.fontSans } : {}),
-    ...(velvet.fontMono ? { fontMono: velvet.fontMono } : {}),
-  },
   icons: velvet.icons ?? {},
-  // Analytics: emit each block only when fully configured, so the app injects the
-  // tracker only when the consumer asked for it. Umami needs both id + script URL.
-  ...(velvet.umami && velvet.umami.websiteId && velvet.umami.src
-    ? { umami: { websiteId: String(velvet.umami.websiteId), src: String(velvet.umami.src) } }
-    : {}),
-  ...(typeof velvet.googleAnalytics === "string" && velvet.googleAnalytics.trim()
-    ? { googleAnalytics: velvet.googleAnalytics.trim() }
-    : {}),
   ...(Object.keys(seo).length ? { seo } : {}),
+  ...(serial === null ? {} : { serial }),
 };
 
 mkdirSync(dirname(outputPath), { recursive: true });
